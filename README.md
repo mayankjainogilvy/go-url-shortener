@@ -14,9 +14,12 @@ go run .
 
 | Method | Path       | Body                            | Response             |
 |--------|------------|---------------------------------|----------------------|
-| POST   | `/shorten` | `{ "url": "https://..." }`      | `{ "code": "xxxxxxx" }` |
+| POST   | `/shorten` | `{ "url": "https://...", "ttl_seconds": 0 }` | `{ "code": "xxxxxxx" }` |
 | GET    | `/r/:code` | —                               | `302` to stored URL  |
+| GET    | `/stats`   | —                               | `{ "hits": n, "misses": n, "live": n }` |
 | GET    | `/health`  | —                               | `ok`                 |
+
+`ttl_seconds` is optional; `0` (or omitted) means no expiry.
 
 ## Test
 

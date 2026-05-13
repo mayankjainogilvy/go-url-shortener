@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/mayankjainogilvy/go-url-shortener/internal/shortener"
 	"github.com/mayankjainogilvy/go-url-shortener/internal/store"
@@ -17,6 +18,8 @@ type server struct {
 
 type shortenRequest struct {
 	URL string `json:"url"`
+	// TtlSeconds is optional; 0 means no expiry.
+	TtlSeconds int `json:"ttl_seconds"`
 }
 
 type shortenResponse struct {
@@ -38,7 +41,8 @@ func (s *server) shorten(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to generate code", http.StatusInternalServerError)
 		return
 	}
-	if err := s.store.Put(code, req.URL); err != nil {
+	ttl := time.Duration(req.TtlSeconds) * time.Second
+	if err := s.store.Put(code, req.URL, ttl); err != nil {
 		http.Error(w, "failed to store", http.StatusInternalServerError)
 		return
 	}
@@ -63,6 +67,11 @@ func (s *server) resolve(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, url, http.StatusFound)
 }
 
+func (s *server) stats(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(s.store.Stats())
+}
+
 func main() {
 	addr := ":" + envOr("PORT", "8080")
 	s := &server{store: store.NewMemoryStore()}
@@ -70,6 +79,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/shorten", s.shorten)
 	mux.HandleFunc("/r/", s.resolve)
+	mux.HandleFunc("/stats", s.stats)
 	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte("ok"))
 	})
